@@ -47,7 +47,7 @@ textarea{min-height:84px;resize:vertical}
 .zoom{display:flex;align-items:center;gap:12px;margin-top:12px;font-size:13px;color:var(--mut)}.zoom input{flex:1;accent-color:var(--green)}
 .hr{height:1px;background:var(--line);margin:18px 0}
 .pv{position:sticky;top:12px}
-.pv canvas,.out img{width:100%;height:auto;display:block;border-radius:14px;box-shadow:var(--shadow);touch-action:none;background:#0f3a6e}
+.pv canvas,.out img{width:100%;height:auto;display:block;border-radius:14px;box-shadow:var(--shadow);touch-action:pan-y;background:#0f3a6e}
 .pv .hint{font-size:12.5px;color:var(--mut);margin-top:8px;text-align:center}
 .note{background:#eaf3fd;border:1px solid #bcd3f2;border-radius:14px;padding:12px 14px;font-size:13.5px;margin-top:14px}.note b{color:var(--navy)}.note ul{margin:6px 0 0;padding-left:18px}
 .err{color:#b42318;font-size:13px;margin-top:8px;min-height:18px}
@@ -151,7 +151,13 @@ $("reset").onclick=()=>{st.zoom=1;st.ox=st.oy=0;if(st.img)st.mode=(st.img.width/
 function syncMode(){document.querySelectorAll(".modes button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===st.mode))}
 document.querySelectorAll(".modes button").forEach(b=>b.onclick=()=>{st.mode=b.dataset.m;st.zoom=1;st.ox=st.oy=0;$("zoom").value=100;$("zv").textContent="100%";syncMode();draw()});syncMode();
 let drag=null;
-cv.addEventListener("pointerdown",e=>{if(!st.img)return;const r=cv.getBoundingClientRect(),k=W/r.width,x=(e.clientX-r.left)*k,y=(e.clientY-r.top)*k;if(x<PH.x||x>PH.x+PH.w||y<PH.y||y>PH.y+PH.h)return;drag={x:e.clientX,y:e.clientY,ox:st.ox,oy:st.oy,k};cv.setPointerCapture(e.pointerId)});
+cv.addEventListener("pointerdown",e=>{if(e.pointerType==="touch"||!st.img)return;const r=cv.getBoundingClientRect(),k=W/r.width,x=(e.clientX-r.left)*k,y=(e.clientY-r.top)*k;if(x<PH.x||x>PH.x+PH.w||y<PH.y||y>PH.y+PH.h)return;drag={x:e.clientX,y:e.clientY,ox:st.ox,oy:st.oy,k};cv.setPointerCapture(e.pointerId)});
+function inFrame(t){const r=cv.getBoundingClientRect(),k=W/r.width,x=(t.clientX-r.left)*k,y=(t.clientY-r.top)*k;return x>=PH.x&&x<=PH.x+PH.w&&y>=PH.y&&y<=PH.y+PH.h}
+let tdrag=null,moved=false;
+cv.addEventListener("touchstart",e=>{moved=false;if(e.touches.length!==1)return;const t=e.touches[0];if(!st.img||!inFrame(t)){tdrag=null;return}const r=cv.getBoundingClientRect();tdrag={x:t.clientX,y:t.clientY,ox:st.ox,oy:st.oy,k:W/r.width}},{passive:true});
+cv.addEventListener("touchmove",e=>{if(!tdrag||e.touches.length!==1)return;const t=e.touches[0];if(Math.abs(t.clientX-tdrag.x)+Math.abs(t.clientY-tdrag.y)>6)moved=true;if(!moved)return;if(e.cancelable)e.preventDefault();st.ox=tdrag.ox+(t.clientX-tdrag.x)*tdrag.k;st.oy=tdrag.oy+(t.clientY-tdrag.y)*tdrag.k;draw()},{passive:false});
+["touchend","touchcancel"].forEach(t=>cv.addEventListener(t,()=>{tdrag=null}));
+cv.addEventListener("click",e=>{if(st.img||moved)return;if(inFrame(e))$("file").click()});
 cv.addEventListener("pointermove",e=>{if(!drag)return;st.ox=drag.ox+(e.clientX-drag.x)*drag.k;st.oy=drag.oy+(e.clientY-drag.y)*drag.k;draw()});
 ["pointerup","pointercancel"].forEach(t=>cv.addEventListener(t,()=>drag=null));
 cv.addEventListener("wheel",e=>{if(!st.img)return;e.preventDefault();st.zoom=Math.min(3,Math.max(1,st.zoom*(e.deltaY<0?1.06:.94)));$("zoom").value=Math.round(st.zoom*100);$("zv").textContent=Math.round(st.zoom*100)+"%";draw()},{passive:false});
